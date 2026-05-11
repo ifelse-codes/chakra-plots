@@ -1,6 +1,10 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 from fastapi.responses import HTMLResponse
 import os
+import random
+import string
+import uuid
+from datetime import datetime, timezone
 
 app = FastAPI(title="chakra-plots")
 
@@ -38,6 +42,46 @@ def env():
         "port": os.getenv("PORT", "8000"),
         "otel_endpoint": os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "not-set"),
         "otel_service": os.getenv("OTEL_SERVICE_NAME", "not-set"),
+    }
+
+
+FIRST_NAMES = ["Alice", "Bob", "Carol", "Dave", "Eve", "Frank", "Grace", "Hank", "Iris", "Jack"]
+LAST_NAMES = ["Smith", "Jones", "Patel", "Kim", "Müller", "Santos", "Nakamura", "Okafor", "Leroy", "Chen"]
+DOMAINS = ["example.com", "testmail.io", "devnull.net", "fakeuser.org", "chakra.dev"]
+ROLES = ["admin", "editor", "viewer", "developer", "analyst"]
+
+
+def _random_password(length: int = 16) -> str:
+    chars = string.ascii_letters + string.digits + "!@#$%^&*"
+    return "".join(random.choices(chars, k=length))
+
+
+def _make_login() -> dict:
+    first = random.choice(FIRST_NAMES)
+    last = random.choice(LAST_NAMES)
+    username = f"{first.lower()}.{last.lower()}{random.randint(1, 999)}"
+    domain = random.choice(DOMAINS)
+    return {
+        "id": str(uuid.uuid4()),
+        "username": username,
+        "email": f"{username}@{domain}",
+        "full_name": f"{first} {last}",
+        "role": random.choice(ROLES),
+        "password_hash": f"$2b$12${''.join(random.choices(string.ascii_letters + string.digits, k=53))}",
+        "temp_password": _random_password(),
+        "active": random.choice([True, True, True, False]),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "last_login": None if random.random() < 0.2 else datetime.now(timezone.utc).isoformat(),
+        "failed_attempts": random.randint(0, 3),
+        "mfa_enabled": random.choice([True, False]),
+    }
+
+
+@app.get("/logins")
+def logins(count: int = Query(default=5, ge=1, le=100)):
+    return {
+        "generated": count,
+        "logins": [_make_login() for _ in range(count)],
     }
 
 
